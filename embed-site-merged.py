@@ -185,6 +185,19 @@ def _candidate_proxy_indices(primary_limit: int = 4) -> List[int]:
     alternatives = list(range(primary_count, len(PARSED_PROXIES)))
     return primary[:primary_limit] + alternatives
 
+
+# Verified proxy indices that pass pornhoarder.gd without Cloudflare 403
+PH_CLEAN_PROXY_INDICES: List[int] = [5, 6, 7]
+
+
+def _ph_proxy_candidates() -> List[Optional[int]]:
+    """Direct first, then verified PornHoarder-clean proxies, then remaining proxies."""
+    clean = [i for i in PH_CLEAN_PROXY_INDICES if i < len(PARSED_PROXIES)]
+    random.shuffle(clean)
+    rest = [i for i in range(len(PARSED_PROXIES)) if i not in clean]
+    random.shuffle(rest)
+    return [None] + clean + rest
+
 _db: list = []
 _db_lock = threading.Lock()
 _db_fetched_at: float = 0.0
@@ -611,8 +624,8 @@ def extract_vidara(url_or_code: str) -> dict:
     player_url = f"{VIDARA_ORIGIN}/e/{code}"
     last_err = None
 
-    # Direct first (no proxy), then fallback to proxy pool
-    candidates: List[Optional[int]] = [None] + _candidate_proxy_indices(primary_limit=3)
+    # Direct first (no proxy), then verified clean proxies + remaining pool
+    candidates: List[Optional[int]] = _ph_proxy_candidates()
 
     for px_idx in candidates:
         for engine in ("requests", "cloudscraper"):
@@ -674,8 +687,8 @@ def extract_lulu(url_or_code: str) -> dict:
     )
     last_err = None
 
-    # Direct first (no proxy), then fallback to proxy pool
-    candidates: List[Optional[int]] = [None] + _candidate_proxy_indices(primary_limit=3)
+    # Direct first (no proxy), then verified clean proxies + remaining pool
+    candidates: List[Optional[int]] = _ph_proxy_candidates()
 
     for px_idx in candidates:
         for engine in ("requests", "cloudscraper"):
@@ -791,7 +804,7 @@ def extract_voe(url_or_id: str) -> dict:
     vid = extract_video_id(target)
     last_err = None
 
-    for px_idx in _direct_then_proxy_candidates(3):
+    for px_idx in _ph_proxy_candidates():
         for engine in ("cloudscraper", "requests"):
             if engine == "cloudscraper" and cloudscraper is None:
                 continue
@@ -852,7 +865,7 @@ def extract_mixdrop(url_or_id: str) -> dict:
     vid = extract_video_id(target)
     last_err = None
 
-    for px_idx in _direct_then_proxy_candidates(3):
+    for px_idx in _ph_proxy_candidates():
         for engine in ("cloudscraper", "requests"):
             if engine == "cloudscraper" and cloudscraper is None:
                 continue
@@ -921,7 +934,7 @@ def extract_streamtape(url_or_id: str) -> dict:
     vid = extract_video_id(target)
     last_err = None
 
-    for px_idx in _direct_then_proxy_candidates(3):
+    for px_idx in _ph_proxy_candidates():
         for engine in ("cloudscraper", "requests"):
             if engine == "cloudscraper" and cloudscraper is None:
                 continue
@@ -960,7 +973,7 @@ def _extract_jwplayer_m3u8(provider: str, url: str) -> dict:
     vid = extract_video_id(url)
     last_err = None
 
-    for px_idx in _direct_then_proxy_candidates(3):
+    for px_idx in _ph_proxy_candidates():
         for engine in ("cloudscraper", "requests"):
             if engine == "cloudscraper" and cloudscraper is None:
                 continue
@@ -1014,7 +1027,7 @@ def extract_savefiles(url_or_id: str) -> dict:
     player_url = target if target.startswith("http") else f"https://savefiles.com/e/{vid}"
     last_err = None
 
-    for px_idx in _direct_then_proxy_candidates(3):
+    for px_idx in _ph_proxy_candidates():
         for engine in ("cloudscraper", "requests"):
             if engine == "cloudscraper" and cloudscraper is None:
                 continue
@@ -1063,7 +1076,7 @@ def extract_vids_st(url_or_id: str) -> dict:
     player_url = target if target.startswith("http") else f"https://vids.st/e/{vid}"
     last_err = None
 
-    for px_idx in _direct_then_proxy_candidates(3):
+    for px_idx in _ph_proxy_candidates():
         for engine in ("cloudscraper", "requests"):
             if engine == "cloudscraper" and cloudscraper is None:
                 continue
@@ -1125,7 +1138,7 @@ def extract_streamwish(url_or_id: str) -> dict:
     vid = extract_video_id(url_or_id)
     last_err = None
 
-    for px_idx in _direct_then_proxy_candidates(3):
+    for px_idx in _ph_proxy_candidates():
         for engine in ("cloudscraper", "requests"):
             if engine == "cloudscraper" and cloudscraper is None:
                 continue
@@ -1225,7 +1238,7 @@ def extract_pornhoarder(url: str) -> dict:
     title = None
     thumbnail = None
 
-    for px_idx in _direct_then_proxy_candidates(3):
+    for px_idx in _ph_proxy_candidates():
         for engine in ("cloudscraper", "requests"):
             if engine == "cloudscraper" and cloudscraper is None:
                 continue
@@ -2071,7 +2084,7 @@ def route_site_proxy(subpath: str):
         target += "?" + request.query_string.decode("utf-8", errors="ignore")
 
     last_err = None
-    for px_idx in _direct_then_proxy_candidates(3):
+    for px_idx in _ph_proxy_candidates():
         for engine in ("cloudscraper", "requests"):
             if engine == "cloudscraper" and cloudscraper is None:
                 continue
@@ -2128,7 +2141,7 @@ def route_browse():
     page = max(1, int(request.args.get("page") or "1"))
     last_err = None
 
-    for px_idx in _direct_then_proxy_candidates(3):
+    for px_idx in _ph_proxy_candidates():
         for engine in ("cloudscraper", "requests"):
             if engine == "cloudscraper" and cloudscraper is None:
                 continue
