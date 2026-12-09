@@ -1557,46 +1557,47 @@ UI_HTML = """<!DOCTYPE html>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: 100%; height: 100%; overflow: hidden;
-    background: #09090b; color: #f4f4f5;
+    background: #0f0f11; color: #f4f4f5;
     font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   }
   body { display: flex; flex-direction: column; }
   header {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-    padding: 10px 12px; background: #18181b;
-    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding: 10px 14px; background: #16161a;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
     z-index: 20; flex-shrink: 0;
   }
   .brand {
-    font-weight: 800; font-size: 13px; letter-spacing: 0.4px;
-    color: #fff; background: #e11d48; padding: 6px 10px; border-radius: 8px;
-    white-space: nowrap;
+    font-weight: 900; font-size: 14px; letter-spacing: 0.3px;
+    color: #111; background: #ffa300; padding: 6px 11px; border-radius: 6px;
+    white-space: nowrap; cursor: pointer;
   }
   #urlForm { display: flex; flex: 1; min-width: 220px; gap: 8px; }
   #urlInput {
-    flex: 1; background: #27272a; color: #fff;
-    border: 1px solid rgba(255,255,255,0.14); border-radius: 8px;
+    flex: 1; background: #232329; color: #fff;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 6px;
     padding: 8px 12px; font-size: 13px; outline: none;
   }
-  #urlInput:focus { border-color: #e11d48; }
+  #urlInput:focus { border-color: #ffa300; }
   .btn {
-    background: #27272a; color: #e4e4e7;
-    border: 1px solid rgba(255,255,255,0.14); border-radius: 8px;
+    background: #232329; color: #e4e4e7;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 6px;
     padding: 8px 12px; font-size: 12px; font-weight: 600;
-    cursor: pointer; white-space: nowrap; transition: background 0.15s;
+    cursor: pointer; white-space: nowrap; transition: background 0.15s, border-color 0.15s;
   }
-  .btn:hover { background: #3f3f46; color: #fff; }
-  .btn.primary { background: #e11d48; border-color: #e11d48; color: #fff; }
-  .btn.primary:hover { background: #be123c; }
-  .btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  .btn:hover { background: #32323a; color: #fff; }
+  .btn.primary { background: #ffa300; border-color: #ffa300; color: #111; font-weight: 700; }
+  .btn.primary:hover { background: #ffb52e; }
+  .btn.active { background: #ffa300; border-color: #ffa300; color: #111; font-weight: 700; }
   #metaBar {
     display: none; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 6px 12px; background: #111114; font-size: 12px; color: #a1a1aa;
+    padding: 7px 14px; background: #121215; font-size: 12px; color: #a1a1aa;
     border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
   }
   #metaTitle { color: #f4f4f5; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #metaBadge {
-    background: #14532d; color: #86efac; padding: 3px 8px; border-radius: 999px;
+    background: rgba(255, 163, 0, 0.16); color: #ffa300;
+    border: 1px solid rgba(255, 163, 0, 0.35); padding: 3px 9px; border-radius: 999px;
     font-size: 11px; font-weight: 700; white-space: nowrap;
   }
   main { position: relative; flex: 1; width: 100%; height: 100%; background: #000; overflow: hidden; }
@@ -1604,39 +1605,77 @@ UI_HTML = """<!DOCTYPE html>
     position: absolute; inset: 0; width: 100%; height: 100%; display: none;
   }
   #videoWrap.active, #iframeWrap.active { display: flex; align-items: center; justify-content: center; }
-  #browseWrap.active { display: flex; flex-direction: column; background: #09090b; }
+  #browseWrap.active { display: flex; flex-direction: column; background: #0f0f11; }
   .browse-bar {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-    padding: 10px 14px; background: #111114;
-    border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
+    padding: 10px 14px; background: #141418;
+    border-bottom: 1px solid rgba(255,255,255,0.07); flex-shrink: 0;
   }
   #browseSearch {
-    flex: 1; min-width: 180px; background: #27272a; color: #fff;
-    border: 1px solid rgba(255,255,255,0.14); border-radius: 8px;
-    padding: 7px 12px; font-size: 13px; outline: none;
+    flex: 1; min-width: 180px; background: #232329; color: #fff;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 6px;
+    padding: 8px 12px; font-size: 13px; outline: none;
   }
-  #browseSearch:focus { border-color: #2563eb; }
+  #browseSearch:focus { border-color: #ffa300; }
+  #browseSort {
+    background: #232329; color: #e4e4e7; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px; padding: 7px 10px; font-size: 12px; outline: none; cursor: pointer;
+  }
   #browseGrid {
     flex: 1; overflow-y: auto; padding: 14px;
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
     gap: 14px; align-content: start;
   }
   .card {
-    background: #18181b; border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 10px; overflow: hidden; cursor: pointer;
-    transition: transform 0.15s, border-color 0.15s; display: flex; flex-direction: column;
+    background: #18181d; border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; overflow: hidden; cursor: pointer;
+    transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+    display: flex; flex-direction: column;
   }
-  .card:hover { transform: translateY(-2px); border-color: #e11d48; }
-  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #27272a; display: block; }
-  .card-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .card:hover {
+    transform: translateY(-2px); border-color: #ffa300;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+  }
+  .thumb-box {
+    position: relative; width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #222;
+  }
+  .thumb-box img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; transition: opacity 0.25s ease;
+  }
+  .thumb-box img.secondary { opacity: 0; }
+  .card:hover .thumb-box img.secondary { opacity: 1; }
+  .thumb-play {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.22); opacity: 0; transition: opacity 0.2s;
+  }
+  .card:hover .thumb-play { opacity: 1; }
+  .thumb-play span {
+    width: 44px; height: 44px; border-radius: 999px;
+    background: rgba(255, 163, 0, 0.92); color: #111;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 900; padding-left: 3px;
+  }
+  .thumb-size {
+    position: absolute; bottom: 6px; right: 6px;
+    background: rgba(0,0,0,0.82); color: #fff;
+    padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;
+  }
+  .card-body { padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
   .card-title {
-    font-size: 12px; font-weight: 600; color: #f4f4f5; line-height: 1.35;
+    font-size: 13px; font-weight: 600; color: #f4f4f5; line-height: 1.35;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .card-meta { font-size: 11px; color: #a1a1aa; }
+  .card-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 11px; color: #9ca3af;
+  }
+  .card-host {
+    color: #ffa300; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
   .browse-pager {
     display: flex; align-items: center; justify-content: center; gap: 10px;
-    padding: 8px; background: #111114; border-top: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
+    padding: 9px; background: #141418; border-top: 1px solid rgba(255,255,255,0.07); flex-shrink: 0;
   }
   video { width: 100%; height: 100%; object-fit: contain; background: #000; }
   iframe { width: 100%; height: 100%; border: 0; background: #000; }
@@ -1660,8 +1699,8 @@ UI_HTML = """<!DOCTYPE html>
     <input id="urlInput" type="text" placeholder="Paste PornHoarder, Dood, Byse, Vidara, Lulu, VOE, StreamWish, MixDrop, Vidmoly URL..." autocomplete="off" spellcheck="false">
     <button type="submit" class="btn primary">Extract &amp; Play</button>
   </form>
-  <button type="button" class="btn active" id="modePlayer">Ad-Free Player</button>
-  <button type="button" class="btn" id="modeSite">Browse Site</button>
+  <button type="button" class="btn active" id="modeSite">Browse Site</button>
+  <button type="button" class="btn" id="modePlayer">Ad-Free Player</button>
   <button type="button" class="btn" id="modeEmbed">Raw Embed</button>
 </header>
 
@@ -1671,13 +1710,17 @@ UI_HTML = """<!DOCTYPE html>
 </div>
 
 <main>
-  <div id="videoWrap" class="active">
+  <div id="videoWrap">
     <video id="video" controls playsinline preload="auto"></video>
     <select id="qualitySel" title="Quality"></select>
   </div>
-  <div id="browseWrap">
+  <div id="browseWrap" class="active">
     <form class="browse-bar" id="browseForm">
       <input id="browseSearch" type="text" placeholder="Search videos (ad-free, zero popups)..." autocomplete="off">
+      <select id="browseSort" title="Sort">
+        <option value="0">Latest</option>
+        <option value="2">Most Popular</option>
+      </select>
       <button type="submit" class="btn primary">Search</button>
       <button type="button" class="btn" id="tabTrending">Trending</button>
       <button type="button" class="btn" id="tabLatest">Latest</button>
@@ -1693,7 +1736,7 @@ UI_HTML = """<!DOCTYPE html>
   <div id="iframeWrap">
     <iframe id="siteFrame" allowfullscreen allow="autoplay; fullscreen; picture-in-picture"></iframe>
   </div>
-  <div id="statusBox">Paste any supported video URL above and click <b>Extract &amp; Play</b>, or click <b>Browse Site</b> to browse &amp; play ad-free.</div>
+  <div id="statusBox" style="display:none;"></div>
 </main>
 
 <script>
@@ -1750,11 +1793,12 @@ UI_HTML = """<!DOCTYPE html>
     browseMode = mode || "trending";
     browseQuery = q || "";
     browsePage = Math.max(1, page || 1);
+    const sortVal = document.getElementById("browseSort").value || "0";
     pageLabel.textContent = "Page " + browsePage;
     browseGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#a1a1aa;padding:30px;">Loading ad-free video list...</div>';
 
     try {
-      const qs = new URLSearchParams({ mode: browseMode, q: browseQuery, page: String(browsePage) });
+      const qs = new URLSearchParams({ mode: browseMode, q: browseQuery, sort: sortVal, page: String(browsePage) });
       const res = await fetch("/api/browse?" + qs.toString());
       const data = await res.json();
       if (!res.ok || data.status !== "success") {
@@ -1770,14 +1814,25 @@ UI_HTML = """<!DOCTYPE html>
       data.items.forEach(item => {
         const card = document.createElement("div");
         card.className = "card";
+        const sizeBadge = item.size ? '<span class="thumb-size"></span>' : '';
         card.innerHTML =
-          '<img loading="lazy" src="' + (item.thumbnail || "") + '" alt="">' +
+          '<div class="thumb-box" style="background:' + (item.bg_color || '#222') + '">' +
+            '<img class="primary" loading="lazy" src="' + (item.thumbnail || "") + '" alt="">' +
+            '<img class="secondary" loading="lazy" src="' + (item.thumbnail2 || item.thumbnail || "") + '" alt="">' +
+            '<div class="thumb-play"><span>&#9654;</span></div>' +
+            sizeBadge +
+          '</div>' +
           '<div class="card-body">' +
             '<div class="card-title"></div>' +
-            '<div class="card-meta"></div>' +
+            '<div class="card-meta">' +
+              '<span class="card-host"></span>' +
+              '<span class="card-age"></span>' +
+            '</div>' +
           '</div>';
         card.querySelector(".card-title").textContent = item.title || "Untitled";
-        card.querySelector(".card-meta").textContent = item.meta || "";
+        card.querySelector(".card-host").textContent = item.host || "";
+        card.querySelector(".card-age").textContent = item.age || "";
+        if (item.size) card.querySelector(".thumb-size").textContent = item.size;
         card.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -1906,7 +1961,11 @@ UI_HTML = """<!DOCTYPE html>
   });
 
   const initial = new URLSearchParams(location.search).get("url");
-  if (initial) extractAndPlay(initial);
+  if (initial) {
+    extractAndPlay(initial);
+  } else {
+    loadBrowse("trending", "", 1);
+  }
 </script>
 </body>
 </html>"""
@@ -1930,22 +1989,39 @@ def _parse_ph_articles(html_text: str) -> List[dict]:
         seen.add(full_url)
 
         title_m = re.search(r"<h1[^>]*>([\s\S]*?)</h1>", block, re.IGNORECASE)
-        title = html_lib.unescape(re.sub(r"<[^>]+>", "", title_m.group(1)).strip()) if title_m else rel.split("/")[2]
+        title = (
+            html_lib.unescape(re.sub(r"<[^>]+>", "", title_m.group(1)).strip())
+            if title_m
+            else rel.split("/")[2].replace("-", " ").title()
+        )
 
-        thumb_m = re.search(r'data-src=["\'](https?://[^"\']+)["\']', block, re.IGNORECASE)
-        thumb = thumb_m.group(1) if thumb_m else ""
+        thumbs = re.findall(r'data-src=["\'](https?://[^"\']+)["\']', block, re.IGNORECASE)
+        thumb1 = thumbs[0] if len(thumbs) > 0 else ""
+        thumb2 = thumbs[1] if len(thumbs) > 1 else thumb1
+
+        bg_m = re.search(r"background-color:\s*(#[0-9a-fA-F]{3,6})", block)
+        bg_color = bg_m.group(1) if bg_m else "#1f1f1f"
 
         meta_parts = [
-            html_lib.unescape(re.sub(r"<[^>]+>", "", m).strip())
+            html_lib.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", m)).strip())
             for m in re.findall(r'<div class="item">([\s\S]*?)</div>', block, re.IGNORECASE)
         ]
-        meta = " • ".join(p for p in meta_parts if p)
+        meta_parts = [p for p in meta_parts if p]
+
+        host = meta_parts[0] if len(meta_parts) > 0 else ""
+        age = meta_parts[1] if len(meta_parts) > 1 else ""
+        size = meta_parts[2] if len(meta_parts) > 2 else ""
 
         items.append({
             "title": title,
             "url": full_url,
-            "thumbnail": thumb,
-            "meta": meta,
+            "thumbnail": thumb1,
+            "thumbnail2": thumb2,
+            "bg_color": bg_color,
+            "host": host,
+            "age": age,
+            "size": size,
+            "meta": " • ".join(meta_parts),
         })
     return items
 
@@ -1954,6 +2030,7 @@ def _parse_ph_articles(html_text: str) -> List[dict]:
 def route_browse():
     mode = (request.args.get("mode") or "trending").strip().lower()
     q = (request.args.get("q") or "").strip()
+    sort = (request.args.get("sort") or "0").strip()
     page = max(1, int(request.args.get("page") or "1"))
     last_err = None
 
@@ -1966,7 +2043,7 @@ def route_browse():
                 if mode == "search" or q:
                     r = session.post(
                         "https://pornhoarder.gd/ajax_search.php",
-                        data={"search": q, "page": str(page), "sort": "0"},
+                        data={"search": q, "page": str(page), "sort": sort},
                         headers={
                             "Referer": "https://pornhoarder.gd/search/",
                             "Origin": "https://pornhoarder.gd",
@@ -1979,7 +2056,7 @@ def route_browse():
                 elif mode == "latest":
                     r = session.post(
                         "https://pornhoarder.gd/ajax_search.php",
-                        data={"search": "", "page": str(page), "sort": "0"},
+                        data={"search": "", "page": str(page), "sort": sort},
                         headers={
                             "Referer": "https://pornhoarder.gd/search/",
                             "Origin": "https://pornhoarder.gd",
@@ -1996,6 +2073,7 @@ def route_browse():
                     "status": "success",
                     "mode": mode,
                     "query": q,
+                    "sort": sort,
                     "page": page,
                     "count": len(items),
                     "items": items,
