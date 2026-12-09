@@ -1627,52 +1627,34 @@ UI_HTML = """<!DOCTYPE html>
     gap: 14px; align-content: start;
   }
   .card {
-    background: #18181d; border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 8px; overflow: hidden; cursor: pointer;
-    transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+    background: transparent; border: none;
+    border-radius: 10px; overflow: hidden; cursor: pointer;
+    transition: transform 0.15s;
     display: flex; flex-direction: column;
   }
-  .card:hover {
-    transform: translateY(-2px); border-color: #ffa300;
-    box-shadow: 0 8px 22px rgba(0,0,0,0.45);
-  }
+  .card:hover { transform: translateY(-2px); }
   .thumb-box {
-    position: relative; width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #222;
+    position: relative; width: 100%; padding-bottom: 60%;
+    border-radius: 10px; overflow: hidden; background: #1f1f1f;
   }
   .thumb-box img {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    object-fit: cover; transition: opacity 0.25s ease;
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: center; display: block;
+    transition: opacity 0.2s ease;
   }
-  .thumb-box img.secondary { opacity: 0; }
+  .thumb-box img.secondary { opacity: 0; z-index: 2; }
   .card:hover .thumb-box img.secondary { opacity: 1; }
-  .thumb-play {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    background: rgba(0,0,0,0.22); opacity: 0; transition: opacity 0.2s;
-  }
-  .card:hover .thumb-play { opacity: 1; }
-  .thumb-play span {
-    width: 44px; height: 44px; border-radius: 999px;
-    background: rgba(255, 163, 0, 0.92); color: #111;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 18px; font-weight: 900; padding-left: 3px;
-  }
-  .thumb-size {
-    position: absolute; bottom: 6px; right: 6px;
-    background: rgba(0,0,0,0.82); color: #fff;
-    padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600;
-  }
-  .card-body { padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .card-body { padding: 8px 2px 4px; display: flex; flex-direction: column; gap: 5px; }
   .card-title {
     font-size: 13px; font-weight: 600; color: #f4f4f5; line-height: 1.35;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
+  .card:hover .card-title { color: #ffa300; }
   .card-meta {
-    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
     font-size: 11px; color: #9ca3af;
   }
-  .card-host {
-    color: #ffa300; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
+  .card-host { color: #d4d4d8; font-weight: 600; }
   .browse-pager {
     display: flex; align-items: center; justify-content: center; gap: 10px;
     padding: 9px; background: #141418; border-top: 1px solid rgba(255,255,255,0.07); flex-shrink: 0;
@@ -1814,25 +1796,23 @@ UI_HTML = """<!DOCTYPE html>
       data.items.forEach(item => {
         const card = document.createElement("div");
         card.className = "card";
-        const sizeBadge = item.size ? '<span class="thumb-size"></span>' : '';
         card.innerHTML =
-          '<div class="thumb-box" style="background:' + (item.bg_color || '#222') + '">' +
-            '<img class="primary" loading="lazy" src="' + (item.thumbnail || "") + '" alt="">' +
-            '<img class="secondary" loading="lazy" src="' + (item.thumbnail2 || item.thumbnail || "") + '" alt="">' +
-            '<div class="thumb-play"><span>&#9654;</span></div>' +
-            sizeBadge +
+          '<div class="thumb-box" style="background:' + (item.bg_color || '#1f1f1f') + '">' +
+            '<img class="primary" loading="lazy" referrerpolicy="no-referrer" src="' + (item.thumbnail || "") + '" alt="">' +
+            '<img class="secondary" loading="lazy" referrerpolicy="no-referrer" src="' + (item.thumbnail2 || item.thumbnail || "") + '" alt="">' +
           '</div>' +
           '<div class="card-body">' +
             '<div class="card-title"></div>' +
             '<div class="card-meta">' +
               '<span class="card-host"></span>' +
               '<span class="card-age"></span>' +
+              '<span class="card-size"></span>' +
             '</div>' +
           '</div>';
         card.querySelector(".card-title").textContent = item.title || "Untitled";
         card.querySelector(".card-host").textContent = item.host || "";
         card.querySelector(".card-age").textContent = item.age || "";
-        if (item.size) card.querySelector(".thumb-size").textContent = item.size;
+        card.querySelector(".card-size").textContent = item.size || "";
         card.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
