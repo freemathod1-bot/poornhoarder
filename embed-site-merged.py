@@ -1599,11 +1599,45 @@ UI_HTML = """<!DOCTYPE html>
     background: #14532d; color: #86efac; padding: 3px 8px; border-radius: 999px;
     font-size: 11px; font-weight: 700; white-space: nowrap;
   }
-  main { position: relative; flex: 1; width: 100%; height: 100%; background: #000; }
-  #videoWrap, #iframeWrap {
+  main { position: relative; flex: 1; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  #videoWrap, #iframeWrap, #browseWrap {
     position: absolute; inset: 0; width: 100%; height: 100%; display: none;
   }
   #videoWrap.active, #iframeWrap.active { display: flex; align-items: center; justify-content: center; }
+  #browseWrap.active { display: flex; flex-direction: column; background: #09090b; }
+  .browse-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 14px; background: #111114;
+    border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
+  }
+  #browseSearch {
+    flex: 1; min-width: 180px; background: #27272a; color: #fff;
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 8px;
+    padding: 7px 12px; font-size: 13px; outline: none;
+  }
+  #browseSearch:focus { border-color: #2563eb; }
+  #browseGrid {
+    flex: 1; overflow-y: auto; padding: 14px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px; align-content: start;
+  }
+  .card {
+    background: #18181b; border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; overflow: hidden; cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s; display: flex; flex-direction: column;
+  }
+  .card:hover { transform: translateY(-2px); border-color: #e11d48; }
+  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #27272a; display: block; }
+  .card-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .card-title {
+    font-size: 12px; font-weight: 600; color: #f4f4f5; line-height: 1.35;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card-meta { font-size: 11px; color: #a1a1aa; }
+  .browse-pager {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 8px; background: #111114; border-top: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;
+  }
   video { width: 100%; height: 100%; object-fit: contain; background: #000; }
   iframe { width: 100%; height: 100%; border: 0; background: #000; }
   #statusBox {
@@ -1641,16 +1675,35 @@ UI_HTML = """<!DOCTYPE html>
     <video id="video" controls playsinline preload="auto"></video>
     <select id="qualitySel" title="Quality"></select>
   </div>
+  <div id="browseWrap">
+    <form class="browse-bar" id="browseForm">
+      <input id="browseSearch" type="text" placeholder="Search videos (ad-free, zero popups)..." autocomplete="off">
+      <button type="submit" class="btn primary">Search</button>
+      <button type="button" class="btn" id="tabTrending">Trending</button>
+      <button type="button" class="btn" id="tabLatest">Latest</button>
+      <button type="button" class="btn" id="tabRandom">Random</button>
+    </form>
+    <div id="browseGrid"></div>
+    <div class="browse-pager">
+      <button type="button" class="btn" id="prevPage">&larr; Prev</button>
+      <span id="pageLabel" style="font-size:12px;color:#a1a1aa;">Page 1</span>
+      <button type="button" class="btn" id="nextPage">Next &rarr;</button>
+    </div>
+  </div>
   <div id="iframeWrap">
     <iframe id="siteFrame" allowfullscreen allow="autoplay; fullscreen; picture-in-picture"></iframe>
   </div>
-  <div id="statusBox">Paste any supported video URL above and click <b>Extract &amp; Play</b>, or click <b>Browse Site</b> to open the embedded site.</div>
+  <div id="statusBox">Paste any supported video URL above and click <b>Extract &amp; Play</b>, or click <b>Browse Site</b> to browse &amp; play ad-free.</div>
 </main>
 
 <script>
   const DEFAULT_SITE = "https://pornhoarder.gd/";
   const urlInput = document.getElementById("urlInput");
   const videoWrap = document.getElementById("videoWrap");
+  const browseWrap = document.getElementById("browseWrap");
+  const browseGrid = document.getElementById("browseGrid");
+  const browseSearch = document.getElementById("browseSearch");
+  const pageLabel = document.getElementById("pageLabel");
   const iframeWrap = document.getElementById("iframeWrap");
   const video = document.getElementById("video");
   const siteFrame = document.getElementById("siteFrame");
@@ -1666,6 +1719,10 @@ UI_HTML = """<!DOCTYPE html>
 
   let hls = null;
   let lastExtracted = null;
+  let browseMode = "trending";
+  let browseQuery = "";
+  let browsePage = 1;
+  let browseLoaded = false;
 
   function setStatus(msg) {
     statusBox.innerHTML = msg || "";
@@ -1674,15 +1731,62 @@ UI_HTML = """<!DOCTYPE html>
 
   function setActiveMode(mode) {
     [btnPlayer, btnSite, btnEmbed].forEach(b => b.classList.remove("active"));
+    [videoWrap, browseWrap, iframeWrap].forEach(w => w.classList.remove("active"));
     if (mode === "player") {
       btnPlayer.classList.add("active");
       videoWrap.classList.add("active");
-      iframeWrap.classList.remove("active");
-    } else {
-      (mode === "site" ? btnSite : btnEmbed).classList.add("active");
-      iframeWrap.classList.add("active");
-      videoWrap.classList.remove("active");
+    } else if (mode === "site") {
+      btnSite.classList.add("active");
+      browseWrap.classList.add("active");
       video.pause();
+    } else {
+      btnEmbed.classList.add("active");
+      iframeWrap.classList.add("active");
+      video.pause();
+    }
+  }
+
+  async function loadBrowse(mode, q, page) {
+    browseMode = mode || "trending";
+    browseQuery = q || "";
+    browsePage = Math.max(1, page || 1);
+    pageLabel.textContent = "Page " + browsePage;
+    browseGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#a1a1aa;padding:30px;">Loading ad-free video list...</div>';
+
+    try {
+      const qs = new URLSearchParams({ mode: browseMode, q: browseQuery, page: String(browsePage) });
+      const res = await fetch("/api/browse?" + qs.toString());
+      const data = await res.json();
+      if (!res.ok || data.status !== "success") {
+        browseGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#f87171;padding:30px;">' + (data.error || "Failed to load videos") + '</div>';
+        return;
+      }
+      browseLoaded = true;
+      browseGrid.innerHTML = "";
+      if (!data.items || !data.items.length) {
+        browseGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#a1a1aa;padding:30px;">No videos found.</div>';
+        return;
+      }
+      data.items.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML =
+          '<img loading="lazy" src="' + (item.thumbnail || "") + '" alt="">' +
+          '<div class="card-body">' +
+            '<div class="card-title"></div>' +
+            '<div class="card-meta"></div>' +
+          '</div>';
+        card.querySelector(".card-title").textContent = item.title || "Untitled";
+        card.querySelector(".card-meta").textContent = item.meta || "";
+        card.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          extractAndPlay(item.url);
+        });
+        browseGrid.appendChild(card);
+      });
+    } catch (err) {
+      browseGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#f87171;padding:30px;">Error: ' + err.message + '</div>';
     }
   }
 
@@ -1765,7 +1869,30 @@ UI_HTML = """<!DOCTYPE html>
   btnSite.addEventListener("click", () => {
     setActiveMode("site");
     setStatus("");
-    if (siteFrame.src !== DEFAULT_SITE) siteFrame.src = DEFAULT_SITE;
+    if (!browseLoaded) loadBrowse("trending", "", 1);
+  });
+
+  document.getElementById("browseForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    loadBrowse("search", browseSearch.value.trim(), 1);
+  });
+  document.getElementById("tabTrending").addEventListener("click", () => {
+    browseSearch.value = "";
+    loadBrowse("trending", "", 1);
+  });
+  document.getElementById("tabLatest").addEventListener("click", () => {
+    browseSearch.value = "";
+    loadBrowse("latest", "", 1);
+  });
+  document.getElementById("tabRandom").addEventListener("click", () => {
+    browseSearch.value = "";
+    loadBrowse("random", "", 1);
+  });
+  document.getElementById("prevPage").addEventListener("click", () => {
+    if (browsePage > 1) loadBrowse(browseMode, browseQuery, browsePage - 1);
+  });
+  document.getElementById("nextPage").addEventListener("click", () => {
+    loadBrowse(browseMode, browseQuery, browsePage + 1);
   });
 
   btnEmbed.addEventListener("click", () => {
@@ -1788,6 +1915,96 @@ UI_HTML = """<!DOCTYPE html>
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
+
+def _parse_ph_articles(html_text: str) -> List[dict]:
+    items: List[dict] = []
+    seen = set()
+    for block in re.findall(r"<article>([\s\S]*?)</article>", html_text, re.IGNORECASE):
+        href_m = re.search(r'href=["\'](/pornvideo/[^"\']+)["\']', block, re.IGNORECASE)
+        if not href_m:
+            continue
+        rel = href_m.group(1)
+        full_url = f"https://pornhoarder.gd{rel}"
+        if full_url in seen:
+            continue
+        seen.add(full_url)
+
+        title_m = re.search(r"<h1[^>]*>([\s\S]*?)</h1>", block, re.IGNORECASE)
+        title = html_lib.unescape(re.sub(r"<[^>]+>", "", title_m.group(1)).strip()) if title_m else rel.split("/")[2]
+
+        thumb_m = re.search(r'data-src=["\'](https?://[^"\']+)["\']', block, re.IGNORECASE)
+        thumb = thumb_m.group(1) if thumb_m else ""
+
+        meta_parts = [
+            html_lib.unescape(re.sub(r"<[^>]+>", "", m).strip())
+            for m in re.findall(r'<div class="item">([\s\S]*?)</div>', block, re.IGNORECASE)
+        ]
+        meta = " • ".join(p for p in meta_parts if p)
+
+        items.append({
+            "title": title,
+            "url": full_url,
+            "thumbnail": thumb,
+            "meta": meta,
+        })
+    return items
+
+
+@app.route("/api/browse")
+def route_browse():
+    mode = (request.args.get("mode") or "trending").strip().lower()
+    q = (request.args.get("q") or "").strip()
+    page = max(1, int(request.args.get("page") or "1"))
+    last_err = None
+
+    for px_idx in _direct_then_proxy_candidates(3):
+        for engine in ("cloudscraper", "requests"):
+            if engine == "cloudscraper" and cloudscraper is None:
+                continue
+            session = _build_session(engine, proxy_index=px_idx)
+            try:
+                if mode == "search" or q:
+                    r = session.post(
+                        "https://pornhoarder.gd/ajax_search.php",
+                        data={"search": q, "page": str(page), "sort": "0"},
+                        headers={
+                            "Referer": "https://pornhoarder.gd/search/",
+                            "Origin": "https://pornhoarder.gd",
+                            "X-Requested-With": "XMLHttpRequest",
+                        },
+                        timeout=(8, 15),
+                    )
+                elif mode == "random":
+                    r = session.get("https://pornhoarder.gd/random-videos/", timeout=(8, 15))
+                elif mode == "latest":
+                    r = session.post(
+                        "https://pornhoarder.gd/ajax_search.php",
+                        data={"search": "", "page": str(page), "sort": "0"},
+                        headers={
+                            "Referer": "https://pornhoarder.gd/search/",
+                            "Origin": "https://pornhoarder.gd",
+                            "X-Requested-With": "XMLHttpRequest",
+                        },
+                        timeout=(8, 15),
+                    )
+                else:
+                    r = session.get("https://pornhoarder.gd/trending-videos/", timeout=(8, 15))
+
+                r.raise_for_status()
+                items = _parse_ph_articles(r.text)
+                return jsonify({
+                    "status": "success",
+                    "mode": mode,
+                    "query": q,
+                    "page": page,
+                    "count": len(items),
+                    "items": items,
+                })
+            except Exception as err:
+                last_err = err
+
+    return jsonify({"status": "error", "error": f"Browse failed: {last_err}"}), 502
+
 
 @app.route("/ui")
 def route_ui():
