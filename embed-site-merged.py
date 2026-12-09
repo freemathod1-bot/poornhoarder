@@ -1226,38 +1226,49 @@ def extract_pornhoarder(url: str) -> dict:
     thumbnail = None
 
     for px_idx in _direct_then_proxy_candidates(3):
-        session = _build_session("requests", proxy_index=px_idx)
-        try:
-            if "player.php" in fetch_url:
-                player_url = fetch_url
-                embed_url = _ph_extract_embed_fast(session, player_url)
-            else:
-                r = session.get(fetch_url, timeout=(8, 15), allow_redirects=True)
-                r.raise_for_status()
-                html_text = r.text
-                m = PH_PLAYER_RE.search(html_text)
-                if not m:
-                    raise RuntimeError("player.php embed URL not found on PornHoarder page")
-                player_url = m.group(1).replace("\\/", "/")
-                title_m = re.search(
-                    r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']',
-                    html_text,
-                    re.IGNORECASE,
-                )
-                title = title_m.group(1).strip() if title_m else None
-                thumb_m = re.search(
-                    r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
-                    html_text,
-                    re.IGNORECASE,
-                )
-                thumbnail = thumb_m.group(1).strip() if thumb_m else None
-                embed_url = _ph_extract_embed_fast(session, player_url, referer=str(r.url))
+        for engine in ("cloudscraper", "requests"):
+            if engine == "cloudscraper" and cloudscraper is None:
+                continue
+            session = _build_session(engine, proxy_index=px_idx)
+            try:
+                if "player.php" in fetch_url:
+                    player_url = fetch_url
+                    embed_url = _ph_extract_embed_fast(session, player_url)
+                else:
+                    r = session.get(fetch_url, timeout=(8, 15), allow_redirects=True)
+                    r.raise_for_status()
+                    html_text = r.text
+                    m = PH_PLAYER_RE.search(html_text)
+                    if not m:
+                        raise RuntimeError("player.php embed URL not found on PornHoarder page")
+                    player_url = m.group(1).replace("\\/", "/")
+                    title_m = re.search(
+                        r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']',
+                        html_text,
+                        re.IGNORECASE,
+                    )
+                    title = title_m.group(1).strip() if title_m else None
+                    thumb_m = re.search(
+                        r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+                        html_text,
+                        re.IGNORECASE,
+                    )
+                    thumbnail = thumb_m.group(1).strip() if thumb_m else None
+                    embed_url = _ph_extract_embed_fast(session, player_url, referer=str(r.url))
+                break
+            except Exception as err:
+                last_err = err
+        if embed_url:
             break
-        except Exception as err:
-            last_err = err
 
     if not embed_url:
-        raise RuntimeError(f"PornHoarder resolution failed: {last_err}")
+        hint = (
+            " (pornhoarder.gd blocks cloud/datacenter IPs with 403; "
+            "pass the pornhoarder.net/player.php?video=... URL directly or set a residential WARP_PROXY/EXTRA_PROXIES)"
+            if "403" in str(last_err)
+            else ""
+        )
+        raise RuntimeError(f"PornHoarder resolution failed: {last_err}{hint}")
 
     # Chain directly into the inner host extractor (Playmogo/Dood, LPlayGo/Lulu, etc.)
     result = extract_unified(embed_url)
