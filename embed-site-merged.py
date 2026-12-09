@@ -1697,23 +1697,7 @@ UI_HTML = """<!DOCTYPE html>
     <select id="qualitySel" title="Quality"></select>
   </div>
   <div id="browseWrap" class="active">
-    <form class="browse-bar" id="browseForm">
-      <input id="browseSearch" type="text" placeholder="Search videos (ad-free, zero popups)..." autocomplete="off">
-      <select id="browseSort" title="Sort">
-        <option value="0">Latest</option>
-        <option value="2">Most Popular</option>
-      </select>
-      <button type="submit" class="btn primary">Search</button>
-      <button type="button" class="btn" id="tabTrending">Trending</button>
-      <button type="button" class="btn" id="tabLatest">Latest</button>
-      <button type="button" class="btn" id="tabRandom">Random</button>
-    </form>
-    <div id="browseGrid"></div>
-    <div class="browse-pager">
-      <button type="button" class="btn" id="prevPage">&larr; Prev</button>
-      <span id="pageLabel" style="font-size:12px;color:#a1a1aa;">Page 1</span>
-      <button type="button" class="btn" id="nextPage">Next &rarr;</button>
-    </div>
+    <iframe id="browseFrame" src="/site/trending-videos/" allowfullscreen></iframe>
   </div>
   <div id="iframeWrap">
     <iframe id="siteFrame" allowfullscreen allow="autoplay; fullscreen; picture-in-picture"></iframe>
@@ -1904,30 +1888,12 @@ UI_HTML = """<!DOCTYPE html>
   btnSite.addEventListener("click", () => {
     setActiveMode("site");
     setStatus("");
-    if (!browseLoaded) loadBrowse("trending", "", 1);
   });
 
-  document.getElementById("browseForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    loadBrowse("search", browseSearch.value.trim(), 1);
-  });
-  document.getElementById("tabTrending").addEventListener("click", () => {
-    browseSearch.value = "";
-    loadBrowse("trending", "", 1);
-  });
-  document.getElementById("tabLatest").addEventListener("click", () => {
-    browseSearch.value = "";
-    loadBrowse("latest", "", 1);
-  });
-  document.getElementById("tabRandom").addEventListener("click", () => {
-    browseSearch.value = "";
-    loadBrowse("random", "", 1);
-  });
-  document.getElementById("prevPage").addEventListener("click", () => {
-    if (browsePage > 1) loadBrowse(browseMode, browseQuery, browsePage - 1);
-  });
-  document.getElementById("nextPage").addEventListener("click", () => {
-    loadBrowse(browseMode, browseQuery, browsePage + 1);
+  window.addEventListener("message", (e) => {
+    if (e.data && e.data.type === "PLAY_VIDEO" && e.data.url) {
+      extractAndPlay(e.data.url);
+    }
   });
 
   btnEmbed.addEventListener("click", () => {
@@ -1943,8 +1909,6 @@ UI_HTML = """<!DOCTYPE html>
   const initial = new URLSearchParams(location.search).get("url");
   if (initial) {
     extractAndPlay(initial);
-  } else {
-    loadBrowse("trending", "", 1);
   }
 </script>
 </body>
@@ -2004,6 +1968,155 @@ def _parse_ph_articles(html_text: str) -> List[dict]:
             "meta": " • ".join(meta_parts),
         })
     return items
+
+
+AD_SCRIPT_RE = re.compile(
+    r"<script[^>]+src=[\"'][^\"']*(?:tsyndicate|officeklafter|sufae|bingebang|exoclick|juicyads|popads|adserver|doubleclick|googlesyndication|astronaut|earmuff)[^\"']*[\"'][^>]*>\s*</script>",
+    re.IGNORECASE,
+)
+AD_IFRAME_RE = re.compile(
+    r"<iframe[^>]+src=[\"'][^\"']*(?:bingebang|tsyndicate|exoclick|juicyads|adserver)[^\"']*[\"'][^>]*>[\s\S]*?</iframe>",
+    re.IGNORECASE,
+)
+
+SITE_INJECT_SCRIPT = """<script>
+(function(){
+  // Block all popups/popunders
+  window.open = function(){ return null; };
+
+  function loadLazyImages(root){
+    (root || document).querySelectorAll('[data-src]').forEach(function(el){
+      var ds = el.getAttribute('data-src');
+      if (!ds) return;
+      if (el.tagName === 'IMG') {
+        if (!el.src || el.src.indexOf('data:') === 0) el.src = ds;
+      } else {
+        el.style.backgroundImage = 'url("' + ds + '")';
+      }
+      el.classList.add('b-loaded');
+    });
+  }
+
+  function rewriteLinks(root){
+    (root || document).querySelectorAll('a[href]').forEach(function(a){
+      var href = a.getAttribute('href') || '';
+      if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('/site/')) return;
+      if (href.startsWith('https://pornhoarder.gd/')) {
+        href = href.slice('https://pornhoarder.gd'.length);
+      }
+      if (href.startsWith('/') && !href.startsWith('//')) {
+        if (href.indexOf('/pornvideo/') === -1) {
+          a.setAttribute('href', '/site' + href);
+        }
+      }
+    });
+    (root || document).querySelectorAll('form[action]').forEach(function(f){
+      var act = f.getAttribute('action') || '';
+      if (act.startsWith('/') && !act.startsWith('/site/')) {
+        f.setAttribute('action', '/site' + act);
+      }
+    });
+  }
+
+  // Intercept any click on a video card -> send to parent Ad-Free Player
+  document.addEventListener('click', function(e){
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a) return;
+    var href = a.getAttribute('href') || '';
+    if (href.indexOf('/pornvideo/') !== -1) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      var full = href.startsWith('http') ? href : ('https://pornhoarder.gd' + (href.startsWith('/site/') ? href.slice(5) : href));
+      window.parent.postMessage({ type: 'PLAY_VIDEO', url: full }, '*');
+      return false;
+    }
+  }, true);
+
+  // Rewrite XHR / fetch calls to ajax_search.php -> /site/ajax_search.php
+  var origOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function(method, url){
+    if (typeof url === 'string' && url.startsWith('/') && !url.startsWith('/site/') && !url.startsWith('//')) {
+      url = '/site' + url;
+    }
+    return origOpen.apply(this, [method, url].concat(Array.prototype.slice.call(arguments, 2)));
+  };
+
+  function init(){
+    loadLazyImages(document);
+    rewriteLinks(document);
+    var mo = new MutationObserver(function(muts){
+      muts.forEach(function(m){
+        m.addedNodes.forEach(function(n){
+          if (n.nodeType === 1) { loadLazyImages(n); rewriteLinks(n); }
+        });
+      });
+    });
+    if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>"""
+
+
+@app.route("/site", defaults={"subpath": ""}, methods=["GET", "POST"])
+@app.route("/site/<path:subpath>", methods=["GET", "POST"])
+def route_site_proxy(subpath: str):
+    """Proxies pornhoarder.gd with ad scripts stripped and video clicks wired to Ad-Free Player."""
+    target = f"https://pornhoarder.gd/{subpath}"
+    if request.query_string:
+        target += "?" + request.query_string.decode("utf-8", errors="ignore")
+
+    last_err = None
+    for px_idx in _direct_then_proxy_candidates(3):
+        for engine in ("cloudscraper", "requests"):
+            if engine == "cloudscraper" and cloudscraper is None:
+                continue
+            session = _build_session(engine, proxy_index=px_idx)
+            try:
+                hdrs = {
+                    "User-Agent": UA,
+                    "Referer": "https://pornhoarder.gd/",
+                    "Origin": "https://pornhoarder.gd",
+                }
+                if request.headers.get("X-Requested-With"):
+                    hdrs["X-Requested-With"] = request.headers["X-Requested-With"]
+
+                if request.method == "POST":
+                    r = session.post(target, data=request.form or request.get_data(), headers=hdrs, timeout=(8, 15))
+                else:
+                    r = session.get(target, headers=hdrs, timeout=(8, 15), allow_redirects=True)
+                r.raise_for_status()
+
+                ct = r.headers.get("Content-Type", "text/html; charset=utf-8")
+                if "text/html" in ct.lower() or subpath.endswith(".php"):
+                    body = r.text
+                    body = AD_SCRIPT_RE.sub("", body)
+                    body = AD_IFRAME_RE.sub("", body)
+                    if "<head" in body.lower():
+                        body = re.sub(
+                            r"(<head[^>]*>)",
+                            r'\1<base href="https://pornhoarder.gd/">',
+                            body,
+                            count=1,
+                            flags=re.IGNORECASE,
+                        )
+                    if "</body>" in body.lower():
+                        body = re.sub(r"</body>", SITE_INJECT_SCRIPT + "</body>", body, count=1, flags=re.IGNORECASE)
+                    elif "<article>" in body.lower():
+                        # AJAX fragment (ajax_search.php) — parent MutationObserver handles it
+                        pass
+                    else:
+                        body += SITE_INJECT_SCRIPT
+                    return Response(body, status=r.status_code, content_type=ct)
+
+                return Response(r.content, status=r.status_code, content_type=ct)
+            except Exception as err:
+                last_err = err
+
+    return Response(f"Failed to load site: {last_err}", status=502)
 
 
 @app.route("/api/browse")
