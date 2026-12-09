@@ -1684,6 +1684,7 @@ UI_HTML = """<!DOCTYPE html>
   <button type="button" class="btn active" id="modeSite">Browse Site</button>
   <button type="button" class="btn" id="modePlayer">Ad-Free Player</button>
   <button type="button" class="btn" id="modeEmbed">Raw Embed</button>
+  <a href="/movies" class="btn" style="background:#e50914;border-color:#e50914;color:#fff;text-decoration:none;">&#127916; Movies / TV / Anime</a>
 </header>
 
 <div id="metaBar">
@@ -2175,6 +2176,445 @@ def route_browse():
                 last_err = err
 
     return jsonify({"status": "error", "error": f"Browse failed: {last_err}"}), 502
+
+
+MOVIES_UI_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CineBinge — Movies, TV &amp; Anime Streaming</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%; background: #0a0a0e; color: #f4f4f5;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  a { color: inherit; text-decoration: none; }
+  .nav {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 12px 20px; background: rgba(10, 10, 14, 0.92);
+    backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .logo {
+    font-size: 18px; font-weight: 900; letter-spacing: 0.6px; color: #e50914;
+    cursor: pointer; margin-right: 6px;
+  }
+  .logo span { color: #fff; }
+  .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    background: transparent; color: #a1a1aa; border: 1px solid transparent;
+    border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .tab:hover { color: #fff; background: rgba(255,255,255,0.06); }
+  .tab.active { background: #e50914; color: #fff; }
+  .search-wrap {
+    margin-left: auto; display: flex; gap: 6px; flex: 1; max-width: 380px; min-width: 200px;
+  }
+  .search-wrap input {
+    flex: 1; background: #18181f; color: #fff;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 999px;
+    padding: 8px 14px; font-size: 13px; outline: none;
+  }
+  .search-wrap input:focus { border-color: #e50914; }
+  .btn {
+    background: #1c1c24; color: #e4e4e7; border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 999px; padding: 7px 14px; font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: #2a2a36; color: #fff; }
+  .btn.red { background: #e50914; border-color: #e50914; color: #fff; }
+  .btn.red:hover { background: #f6121d; }
+
+  .container { max-width: 1380px; margin: 0 auto; padding: 20px; }
+  .section-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; gap: 10px;
+  }
+  .section-head h2 { font-size: 20px; font-weight: 800; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 16px;
+  }
+  .mcard {
+    background: #14141b; border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px; overflow: hidden; cursor: pointer;
+    transition: transform 0.18s, border-color 0.18s, box-shadow 0.18s;
+    display: flex; flex-direction: column;
+  }
+  .mcard:hover {
+    transform: translateY(-4px); border-color: #e50914;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.55);
+  }
+  .poster-wrap { position: relative; width: 100%; aspect-ratio: 2/3; background: #1e1e26; overflow: hidden; }
+  .poster-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rating-pill {
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(0,0,0,0.82); color: #facc15;
+    padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  }
+  .type-pill {
+    position: absolute; top: 8px; left: 8px;
+    background: rgba(229, 9, 20, 0.9); color: #fff;
+    padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase;
+  }
+  .mcard-body { padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .mcard-title {
+    font-size: 13px; font-weight: 700; color: #f4f4f5; line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .mcard-sub { font-size: 11px; color: #9ca3af; }
+  .pager { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 26px 0 10px; }
+
+  /* Dedicated Watch View */
+  #watchView { display: none; }
+  #watchView.active { display: block; }
+  #catalogView.hidden { display: none; }
+  .watch-top {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 14px;
+  }
+  .player-shell {
+    position: relative; width: 100%; padding-top: 56.25%;
+    background: #000; border-radius: 12px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+  }
+  .player-shell iframe {
+    position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+  }
+  .watch-meta {
+    display: flex; flex-wrap: wrap; gap: 20px; margin-top: 20px;
+    background: #14141b; border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 12px; padding: 18px;
+  }
+  .watch-poster { width: 120px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+  .watch-info { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 8px; }
+  .watch-info h1 { font-size: 22px; font-weight: 800; }
+  .watch-tags { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: #a1a1aa; }
+  .watch-overview { font-size: 14px; line-height: 1.55; color: #d4d4d8; }
+
+  /* TV / Anime Season & Episode Selector */
+  #tvControls {
+    display: none; margin-top: 18px; background: #14141b;
+    border: 1px solid rgba(255,255,255,0.07); border-radius: 12px; padding: 16px;
+  }
+  #tvControls.active { display: block; }
+  .tv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .tv-bar select {
+    background: #23232e; color: #fff; border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px; padding: 7px 12px; font-size: 13px; outline: none;
+  }
+  .ep-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px; max-height: 320px; overflow-y: auto;
+  }
+  .ep-btn {
+    text-align: left; background: #1d1d26; color: #e4e4e7;
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+    padding: 9px 11px; cursor: pointer; font-size: 12px; transition: all 0.15s;
+  }
+  .ep-btn:hover { border-color: #e50914; background: #262633; }
+  .ep-btn.active { background: #e50914; border-color: #e50914; color: #fff; font-weight: 700; }
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="logo" id="logoBtn">CINE<span>BINGE</span></div>
+  <div class="nav-tabs">
+    <button class="tab active" data-tab="movies">Movies</button>
+    <button class="tab" data-tab="tv">TV Shows</button>
+    <button class="tab" data-tab="anime">Anime</button>
+  </div>
+  <form class="search-wrap" id="searchForm">
+    <input id="searchInput" type="text" placeholder="Search movies, TV, anime, or TMDB/IMDb ID..." autocomplete="off">
+    <button type="submit" class="btn red">Search</button>
+  </form>
+  <a href="/" class="btn">&larr; Stream Hub</a>
+</nav>
+
+<div class="container">
+  <section id="catalogView">
+    <div class="section-head">
+      <h2 id="sectionTitle">Trending Movies</h2>
+      <span id="pageInfo" style="font-size:12px;color:#a1a1aa;">Page 1</span>
+    </div>
+    <div class="grid" id="catalogGrid"></div>
+    <div class="pager">
+      <button class="btn" id="prevBtn">&larr; Previous</button>
+      <button class="btn" id="nextBtn">Next &rarr;</button>
+    </div>
+  </section>
+
+  <section id="watchView">
+    <div class="watch-top">
+      <button class="btn" id="backBtn">&larr; Back to Browse</button>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span id="embedUrlBadge" style="font-size:11px;color:#a1a1aa;font-family:monospace;"></span>
+        <button class="btn" id="copyEmbedBtn">Copy Embed URL</button>
+      </div>
+    </div>
+    <div class="player-shell">
+      <iframe
+        id="bingeFrame"
+        width="100%"
+        height="100%"
+        frameborder="0"
+        allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+        allowfullscreen
+      ></iframe>
+    </div>
+
+    <div id="tvControls">
+      <div class="tv-bar">
+        <strong style="font-size:14px;">Seasons &amp; Episodes</strong>
+        <select id="seasonSelect"></select>
+      </div>
+      <div class="ep-grid" id="epGrid"></div>
+    </div>
+
+    <div class="watch-meta">
+      <img id="watchPoster" class="watch-poster" src="" alt="">
+      <div class="watch-info">
+        <h1 id="watchTitle"></h1>
+        <div class="watch-tags" id="watchTags"></div>
+        <p class="watch-overview" id="watchOverview"></p>
+      </div>
+    </div>
+
+    <div style="margin-top:26px;">
+      <div class="section-head"><h2>More Like This</h2></div>
+      <div class="grid" id="similarGrid"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const TMDB_KEY = "6fad3f86b8452ee232deb7977d7dcf58";
+  const TMDB_BASE = "https://api.themoviedb.org/3";
+  const IMG_W342 = "https://image.tmdb.org/t/p/w342";
+  const BINGE_BASE = "https://bingeapi.st";
+
+  let currentTab = "movies";
+  let currentQuery = "";
+  let currentPage = 1;
+  let activeEmbedUrl = "";
+
+  const catalogView = document.getElementById("catalogView");
+  const watchView = document.getElementById("watchView");
+  const catalogGrid = document.getElementById("catalogGrid");
+  const sectionTitle = document.getElementById("sectionTitle");
+  const pageInfo = document.getElementById("pageInfo");
+  const bingeFrame = document.getElementById("bingeFrame");
+  const tvControls = document.getElementById("tvControls");
+  const seasonSelect = document.getElementById("seasonSelect");
+  const epGrid = document.getElementById("epGrid");
+
+  async function tmdb(path, params = {}) {
+    const u = new URL(TMDB_BASE + path);
+    u.searchParams.set("api_key", TMDB_KEY);
+    for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+    const r = await fetch(u.toString());
+    if (!r.ok) throw new Error("TMDB HTTP " + r.status);
+    return r.json();
+  }
+
+  function showCatalog() {
+    bingeFrame.src = "about:blank";
+    watchView.classList.remove("active");
+    catalogView.classList.remove("hidden");
+  }
+
+  function renderCards(targetEl, items, forcedType = null) {
+    targetEl.innerHTML = "";
+    items.forEach(item => {
+      const mtype = forcedType || (item.media_type === "tv" || item.first_air_date ? "tv" : "movie");
+      if (item.media_type === "person") return;
+      const title = item.title || item.name || "Untitled";
+      const date = (item.release_date || item.first_air_date || "").slice(0, 4);
+      const rating = item.vote_average ? item.vote_average.toFixed(1) : "N/A";
+      const poster = item.poster_path ? IMG_W342 + item.poster_path : "";
+      const isAnime = (item.genre_ids || []).includes(16) && item.original_language === "ja";
+      const badge = isAnime ? "ANIME" : mtype.toUpperCase();
+
+      const card = document.createElement("div");
+      card.className = "mcard";
+      card.innerHTML =
+        '<div class="poster-wrap">' +
+          (poster ? '<img loading="lazy" src="' + poster + '" alt="">' : '') +
+          '<span class="type-pill">' + badge + '</span>' +
+          '<span class="rating-pill">&#9733; ' + rating + '</span>' +
+        '</div>' +
+        '<div class="mcard-body">' +
+          '<div class="mcard-title"></div>' +
+          '<div class="mcard-sub">' + (date || "—") + '</div>' +
+        '</div>';
+      card.querySelector(".mcard-title").textContent = title;
+      card.onclick = () => openWatch(mtype, item.id);
+      targetEl.appendChild(card);
+    });
+  }
+
+  async function loadCatalog(tab, query = "", page = 1) {
+    currentTab = tab;
+    currentQuery = query;
+    currentPage = Math.max(1, page);
+    showCatalog();
+    pageInfo.textContent = "Page " + currentPage;
+    catalogGrid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#a1a1aa;padding:40px;">Loading...</div>';
+
+    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab && !query));
+
+    try {
+      let data;
+      let forcedType = null;
+      if (query) {
+        // Direct TMDB numeric ID or IMDb tt... shortcut
+        if (/^tt\\d+$/.test(query) || /^\\d+$/.test(query)) {
+          openWatch("movie", query);
+          return;
+        }
+        sectionTitle.textContent = 'Search: "' + query + '"';
+        data = await tmdb("/search/multi", { query, page: currentPage });
+      } else if (tab === "movies") {
+        sectionTitle.textContent = "Trending Movies";
+        forcedType = "movie";
+        data = await tmdb("/trending/movie/week", { page: currentPage });
+      } else if (tab === "tv") {
+        sectionTitle.textContent = "Trending TV Shows";
+        forcedType = "tv";
+        data = await tmdb("/trending/tv/week", { page: currentPage });
+      } else {
+        sectionTitle.textContent = "Popular Anime";
+        forcedType = "tv";
+        data = await tmdb("/discover/tv", {
+          with_genres: "16",
+          with_original_language: "ja",
+          sort_by: "popularity.desc",
+          page: currentPage
+        });
+      }
+      renderCards(catalogGrid, data.results || [], forcedType);
+    } catch (err) {
+      catalogGrid.innerHTML = '<div style="grid-column:1/-1;color:#f87171;padding:30px;">Error: ' + err.message + '</div>';
+    }
+  }
+
+  function setBingeEmbed(mtype, id, season = 1, episode = 1) {
+    const base = mtype === "tv"
+      ? `${BINGE_BASE}/embed/tv/${id}/${season}/${episode}`
+      : `${BINGE_BASE}/embed/movie/${id}`;
+    activeEmbedUrl = `${base}?theme=dark&color=e50914&autoplay=1`;
+    bingeFrame.src = activeEmbedUrl;
+    document.getElementById("embedUrlBadge").textContent = base;
+  }
+
+  async function loadSeasonEpisodes(tvId, seasonNum, activeEp = 1) {
+    epGrid.innerHTML = '<div style="color:#a1a1aa;font-size:12px;">Loading episodes...</div>';
+    try {
+      const sData = await tmdb(`/tv/${tvId}/season/${seasonNum}`);
+      epGrid.innerHTML = "";
+      (sData.episodes || []).forEach(ep => {
+        const btn = document.createElement("button");
+        btn.className = "ep-btn" + (ep.episode_number === activeEp ? " active" : "");
+        btn.textContent = `E${ep.episode_number}: ${ep.name || "Episode " + ep.episode_number}`;
+        btn.onclick = () => {
+          document.querySelectorAll(".ep-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          setBingeEmbed("tv", tvId, seasonNum, ep.episode_number);
+        };
+        epGrid.appendChild(btn);
+      });
+    } catch (err) {
+      epGrid.innerHTML = '<div style="color:#f87171;font-size:12px;">Could not load episodes.</div>';
+    }
+  }
+
+  async function openWatch(mtype, id, season = 1, episode = 1) {
+    catalogView.classList.add("hidden");
+    watchView.classList.add("active");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    setBingeEmbed(mtype, id, season, episode);
+
+    tvControls.classList.toggle("active", mtype === "tv");
+    document.getElementById("watchTitle").textContent = "Loading details...";
+    document.getElementById("watchOverview").textContent = "";
+    document.getElementById("watchTags").textContent = "";
+    document.getElementById("similarGrid").innerHTML = "";
+
+    try {
+      const details = await tmdb(`/${mtype}/${id}`, { append_to_response: "similar" });
+      document.getElementById("watchTitle").textContent = details.title || details.name || String(id);
+      document.getElementById("watchOverview").textContent = details.overview || "No description available.";
+      document.getElementById("watchPoster").src = details.poster_path ? IMG_W342 + details.poster_path : "";
+      const genres = (details.genres || []).map(g => g.name).join(" • ");
+      const yr = (details.release_date || details.first_air_date || "").slice(0, 4);
+      const rating = details.vote_average ? "★ " + details.vote_average.toFixed(1) : "";
+      document.getElementById("watchTags").textContent = [yr, rating, genres].filter(Boolean).join("  |  ");
+
+      if (mtype === "tv") {
+        const seasons = (details.seasons || []).filter(s => s.season_number >= 1);
+        seasonSelect.innerHTML = "";
+        seasons.forEach(s => {
+          const opt = document.createElement("option");
+          opt.value = String(s.season_number);
+          opt.textContent = `Season ${s.season_number} (${s.episode_count || "?"} eps)`;
+          if (s.season_number === season) opt.selected = true;
+          seasonSelect.appendChild(opt);
+        });
+        seasonSelect.onchange = () => {
+          const sn = Number(seasonSelect.value);
+          setBingeEmbed("tv", id, sn, 1);
+          loadSeasonEpisodes(id, sn, 1);
+        };
+        loadSeasonEpisodes(id, season, episode);
+      }
+
+      renderCards(document.getElementById("similarGrid"), (details.similar?.results || []).slice(0, 12), mtype);
+    } catch {
+      document.getElementById("watchTitle").textContent = `${mtype.toUpperCase()} #${id}`;
+    }
+  }
+
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.onclick = () => {
+      document.getElementById("searchInput").value = "";
+      loadCatalog(btn.dataset.tab, "", 1);
+    };
+  });
+  document.getElementById("logoBtn").onclick = () => {
+    document.getElementById("searchInput").value = "";
+    loadCatalog("movies", "", 1);
+  };
+  document.getElementById("searchForm").onsubmit = (e) => {
+    e.preventDefault();
+    loadCatalog(currentTab, document.getElementById("searchInput").value.trim(), 1);
+  };
+  document.getElementById("prevBtn").onclick = () => {
+    if (currentPage > 1) loadCatalog(currentTab, currentQuery, currentPage - 1);
+  };
+  document.getElementById("nextBtn").onclick = () => {
+    loadCatalog(currentTab, currentQuery, currentPage + 1);
+  };
+  document.getElementById("backBtn").onclick = showCatalog;
+  document.getElementById("copyEmbedBtn").onclick = () => {
+    if (activeEmbedUrl) navigator.clipboard?.writeText(activeEmbedUrl);
+  };
+
+  // Support direct deep links: /movies?movie=69775 or /movies?tv=1396&s=1&e=1
+  const sp = new URLSearchParams(location.search);
+  if (sp.get("movie")) openWatch("movie", sp.get("movie"));
+  else if (sp.get("tv")) openWatch("tv", sp.get("tv"), Number(sp.get("s") || 1), Number(sp.get("e") || 1));
+  else loadCatalog("movies", "", 1);
+</script>
+</body>
+</html>"""
+
+
+@app.route("/movies")
+def route_movies_ui():
+    return Response(MOVIES_UI_HTML, content_type="text/html; charset=utf-8")
 
 
 @app.route("/ui")
