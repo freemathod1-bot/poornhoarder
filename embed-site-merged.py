@@ -1569,7 +1569,7 @@ UI_HTML = """<!DOCTYPE html>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
-    width: 100%; height: 100%; overflow: hidden;
+    width: 100%; height: 100%; height: 100dvh; overflow: hidden;
     background: #0f0f11; color: #f4f4f5;
     font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   }
@@ -1684,6 +1684,14 @@ UI_HTML = """<!DOCTYPE html>
     position: absolute; top: 12px; right: 12px; z-index: 16; display: none;
     background: rgba(0,0,0,0.8); color: #fff; border: 1px solid rgba(255,255,255,0.25);
     border-radius: 6px; padding: 5px 8px; font-size: 12px; cursor: pointer;
+  }
+  @media (max-width: 768px) {
+    header { padding: 8px 10px; gap: 6px; }
+    .brand { font-size: 12px; padding: 5px 8px; }
+    #urlForm { order: 10; flex-basis: 100%; min-width: 100%; }
+    #urlInput { font-size: 16px; padding: 8px 10px; }
+    .btn { padding: 7px 10px; font-size: 11px; min-height: 34px; }
+    #metaBar { padding: 6px 10px; font-size: 11px; flex-wrap: wrap; }
   }
 </style>
 </head>
@@ -2330,6 +2338,25 @@ MOVIES_UI_HTML = """<!DOCTYPE html>
   }
   .ep-btn:hover { border-color: #e50914; background: #262633; }
   .ep-btn.active { background: #e50914; border-color: #e50914; color: #fff; font-weight: 700; }
+  @media (max-width: 768px) {
+    .nav { padding: 10px 12px; gap: 8px; }
+    .logo { font-size: 16px; }
+    .nav-tabs { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 2px; }
+    .search-wrap { order: 2; max-width: 100%; width: 100%; margin-left: 0; }
+    .search-wrap input { font-size: 16px; padding: 8px 12px; }
+    .container { padding: 12px; }
+    .section-head h2 { font-size: 17px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 10px; }
+    .mcard-body { padding: 8px; }
+    .mcard-title { font-size: 12px; }
+    .watch-meta { padding: 12px; gap: 12px; }
+    .watch-poster { width: 88px; }
+    .watch-info { min-width: 0; }
+    .watch-info h1 { font-size: 18px; }
+    .watch-overview { font-size: 13px; }
+    .ep-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); max-height: 260px; }
+    #embedUrlBadge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
 </style>
 </head>
 <body>
