@@ -1807,6 +1807,48 @@ def route_proxy():
         return Response(f"Proxy error: {e}", status=502)
 
 
+@app.route("/site", defaults={"subpath": ""}, methods=["GET", "POST"])
+@app.route("/site/", defaults={"subpath": ""}, methods=["GET", "POST"])
+@app.route("/site/<path:subpath>", methods=["GET", "POST"])
+def route_site_proxy(subpath: str):
+    """Fetches raw pornhoarder.gd pages/assets/AJAX via proxy pool + cloudscraper for the Cloudflare Worker UI."""
+    target = f"https://pornhoarder.gd/{subpath}"
+    if request.query_string:
+        target += "?" + request.query_string.decode("utf-8", errors="ignore")
+
+    last_err = None
+    for px_idx in _ph_proxy_candidates():
+        for engine in ("cloudscraper", "requests"):
+            if engine == "cloudscraper" and cloudscraper is None:
+                continue
+            session = _build_session(engine, proxy_index=px_idx)
+            try:
+                hdrs = {
+                    "User-Agent": UA,
+                    "Referer": "https://pornhoarder.gd/",
+                }
+                if request.method == "POST":
+                    hdrs["Origin"] = "https://pornhoarder.gd"
+                if request.headers.get("X-Requested-With"):
+                    hdrs["X-Requested-With"] = request.headers["X-Requested-With"]
+                if request.method == "POST":
+                    r = session.post(
+                        target,
+                        data=request.form or request.get_data(),
+                        headers=hdrs,
+                        timeout=(8, 15),
+                    )
+                else:
+                    r = session.get(target, headers=hdrs, timeout=(8, 15), allow_redirects=True)
+                r.raise_for_status()
+                ct = r.headers.get("Content-Type", "text/html; charset=utf-8")
+                return Response(r.content, status=r.status_code, content_type=ct)
+            except Exception as err:
+                last_err = err
+
+    return Response(f"Failed to load pornhoarder.gd: {last_err}", status=502)
+
+
 if __name__ == "__main__":
     port = int(os.getenv("PORT", "10000"))
     logger.info(f"Starting Embed Site + Unified Stream Server on :{port}")
