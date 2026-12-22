@@ -6,6 +6,7 @@ Standalone embed-URL resolver (single file). Returns EMBED urls only - never str
     python resolve_embed.py "<pornhoarder page url>"
     python resolve_embed.py rmibbiuz1bmp --provider voe
     python resolve_embed.py 603692            # TMDB/IMDb id (needs DB_URL or DATABASE_FILE)
+    python resolve_embed.py                   # BATCH: reads input_horder_url_list.txt -> embedurls.json
 
 Deps: requests (cloudscraper optional).  Env (all optional):
     PROXIES (extra proxies, comma list; added after the hardcoded pool)
@@ -21,6 +22,8 @@ import os
 import random
 import re
 import sys
+import time
+import datetime
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse, urlunparse
 
@@ -40,6 +43,8 @@ BROWSER_HEADERS = {
     "Accept-Encoding": "gzip, deflate",
 }
 
+DEFAULT_LIST = "input_horder_url_list.txt"
+DEFAULT_JSON = "embedurls.json"
 LOCAL_DB_FILE = os.getenv("DATABASE_FILE", "custom_merged_data.json")
 DB_URL = os.getenv("DB_URL", "")
 DB_TOKEN = os.getenv("DB_TOKEN", "")
@@ -356,12 +361,80 @@ def _append(env_key: str, text: str):
             f.write(text + "\n")
 
 
+def read_url_list(path: str) -> List[str]:
+    """One URL/id per line. Blank lines and lines starting with # are ignored. Duplicates removed."""
+    seen, out = set(), []
+    with open(path, "r", encoding="utf-8-sig") as f:
+        for line in f:
+            u = line.strip()
+            if not u or u.startswith("#") or u in seen:
+                continue
+            seen.add(u)
+            out.append(u)
+    return out
+
+
+def run_batch(list_path: str, out_path: str, hint: str, delay: float) -> int:
+    urls = read_url_list(list_path)
+    if not urls:
+        print(f"No URLs found in {list_path}")
+        return 1
+    print(f"Batch: {len(urls)} url(s) from {list_path}\n")
+
+    results = []
+    for i, u in enumerate(urls, 1):
+        print(f"[{i}/{len(urls)}] {u}")
+        try:
+            r = resolve(u, hint)
+            results.append({"input": u, **r})
+            print(f"    OK  -> {r['embed_url']}")
+        except Exception as e:
+            results.append({"input": u, "status": "error", "error": str(e)})
+            print(f"    ERR -> {e}")
+        if delay and i < len(urls):
+            time.sleep(delay)
+
+    ok = [r for r in results if r.get("status") == "success"]
+    payload = {
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "source_list": list_path,
+        "total": len(results),
+        "success": len(ok),
+        "failed": len(results) - len(ok),
+        "embed_urls": [r["embed_url"] for r in ok],
+        "results": results,
+    }
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+    print(f"\nSaved {len(ok)}/{len(results)} embed url(s) -> {out_path}")
+
+    lines = [f"### Batch result: {len(ok)}/{len(results)} resolved", "",
+             "| # | Input | Embed URL |", "|---|---|---|"]
+    for i, r in enumerate(results, 1):
+        inp = r["input"].replace("|", "%7C")
+        cell = f"`{r['embed_url']}`" if r.get("status") == "success" else f"❌ {str(r.get('error'))[:120]}"
+        lines.append(f"| {i} | {inp[:80]} | {cell} |")
+    _append("GITHUB_STEP_SUMMARY", "\n".join(lines))
+    _append("GITHUB_OUTPUT", f"resolved={len(ok)}")
+    return 0 if ok else 1
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Resolve a URL/id to its EMBED url (never a stream link).")
-    ap.add_argument("target", nargs="?", help="Host URL, PornHoarder page URL, bare id (+--provider) or DB id")
+    ap = argparse.ArgumentParser(description="Resolve URLs/ids to EMBED urls (never stream links).")
+    ap.add_argument("target", nargs="?", help="Single host URL / PornHoarder page / bare id / DB id, "
+                    "or a list FILE path. Omit it to process the default list in batch mode.")
     ap.add_argument("--provider", default="", help="voe, dood, byse, mixdrop, streamwish, vidara, lulustream, ...")
-    ap.add_argument("--out", default="embed.json")
+    ap.add_argument("--list", default=DEFAULT_LIST, help=f"URL list file for batch mode (default: {DEFAULT_LIST})")
+    ap.add_argument("--json", default=DEFAULT_JSON, help=f"Batch output file (default: {DEFAULT_JSON})")
+    ap.add_argument("--out", default="embed.json", help="Single-url output file")
+    ap.add_argument("--delay", type=float, default=1.0, help="Seconds between batch requests")
     a = ap.parse_args()
+
+    # Batch mode: target is a list FILE (e.g. input_horder_url_list.txt), or no target and the default list exists
+    if a.target and not a.target.lower().startswith("http") and os.path.isfile(a.target):
+        sys.exit(run_batch(a.target, a.json, a.provider.strip(), a.delay))
+    if not a.target and os.path.isfile(a.list):
+        sys.exit(run_batch(a.list, a.json, a.provider.strip(), a.delay))
 
     target = a.target or input("URL> ").strip()
     try:
