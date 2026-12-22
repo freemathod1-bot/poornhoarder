@@ -8,7 +8,7 @@ Standalone embed-URL resolver (single file). Returns EMBED urls only - never str
     python resolve_embed.py 603692            # TMDB/IMDb id (needs DB_URL or DATABASE_FILE)
 
 Deps: requests (cloudscraper optional).  Env (all optional):
-    PROXIES (comma list: http://u:p@h:p | socks5h://h:p | host:port:user:pass)
+    PROXIES (extra proxies, comma list; added after the hardcoded pool)
     DATABASE_FILE, DB_URL, DB_TOKEN
 Writes embed.json, and in GitHub Actions: $GITHUB_OUTPUT + $GITHUB_STEP_SUMMARY.
 """
@@ -87,13 +87,35 @@ def _parse_proxy(raw: str) -> Optional[str]:
     return None
 
 
-PROXIES: List[str] = [x for x in (_parse_proxy(r) for r in os.getenv("PROXIES", "").split(",")) if x]
+# Hardcoded proxy pool (host:port:user:pass)
+PROXY_RAW_LIST: List[str] = [
+    "45.38.107.97:6014:viqhajod:aisg6z1gsn25",
+    "198.23.243.226:6361:viqhajod:aisg6z1gsn25",
+    "38.154.185.97:6370:viqhajod:aisg6z1gsn25",
+    "198.46.161.42:5092:viqhajod:aisg6z1gsn25",
+    "64.137.10.153:5803:viqhajod:aisg6z1gsn25",
+    "104.164.49.38:7693:viqhajod:aisg6z1gsn25",
+    "23.26.71.145:5628:viqhajod:aisg6z1gsn25",
+    "104.239.107.47:5699:viqhajod:aisg6z1gsn25",
+    "23.27.208.120:5830:viqhajod:aisg6z1gsn25",
+    "23.229.19.94:8689:viqhajod:aisg6z1gsn25",
+]
+
+# Env PROXIES (optional) is appended after the hardcoded pool
+PROXIES: List[str] = [x for x in (_parse_proxy(r) for r in
+                                  PROXY_RAW_LIST + os.getenv("PROXIES", "").split(",")) if x]
+
+# Indices verified to pass pornhoarder.gd without a Cloudflare 403
+PH_CLEAN_PROXY_INDICES: List[int] = [5, 6, 7]
 
 
 def _candidates() -> List[Optional[int]]:
-    idx = list(range(len(PROXIES)))
-    random.shuffle(idx)
-    return [None] + idx  # direct first
+    """Direct first, then verified-clean proxies, then the rest."""
+    clean = [i for i in PH_CLEAN_PROXY_INDICES if i < len(PROXIES)]
+    random.shuffle(clean)
+    rest = [i for i in range(len(PROXIES)) if i not in clean]
+    random.shuffle(rest)
+    return [None] + clean + rest
 
 
 def _session(engine: str, proxy_index: Optional[int]):
