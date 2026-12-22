@@ -1,28 +1,38 @@
 name: Get Embed URL
 
-# Run from the repo's Actions tab -> "Get Embed URL" -> Run workflow -> paste a URL.
+# Actions tab -> "Get Embed URL" -> Run workflow
+#   * default `url` = input_horder_url_list.txt -> processes every URL in that file -> saves embedurls.json
+#   * or paste one URL / id instead            -> resolves just that one (embed.json artifact + run summary)
 on:
   workflow_dispatch:
     inputs:
       url:
-        description: "Host URL, PornHoarder page URL, bare video id, or TMDB/IMDb id"
+        description: "List file (default) OR a single URL / bare id / TMDB-IMDb id"
         required: true
+        default: "input_horder_url_list.txt"
         type: string
       provider:
-        description: "Only needed for a bare video id (voe, dood, byse, mixdrop, streamwish, vidara, lulustream, ...)"
+        description: "Only for a bare video id (voe, dood, byse, mixdrop, streamwish, vidara, lulustream, ...)"
         required: false
         default: ""
         type: string
+      commit_results:
+        description: "Commit embedurls.json back to the repo (batch mode)"
+        required: false
+        default: true
+        type: boolean
 
 permissions:
-  contents: read
+  contents: write   # needed only to commit embedurls.json
+
+concurrency:
+  group: embed-resolver
+  cancel-in-progress: false
 
 jobs:
   embed:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      embed_url: ${{ steps.resolve.outputs.embed_url }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -34,23 +44,46 @@ jobs:
       - name: Install dependencies
         run: pip install requests cloudscraper "requests[socks]"
 
-      - name: Resolve embed URL
+      - name: Resolve embed URL(s)
         id: resolve
         env:
           # Inputs go through env (not inlined into the shell) to avoid script injection.
           INPUT_URL: ${{ inputs.url }}
           INPUT_PROVIDER: ${{ inputs.provider }}
-          # Optional repo secrets (Settings -> Secrets and variables -> Actions):
-          PROXIES: ${{ secrets.PROXIES }}        # comma list, helps when a site returns 403 to GitHub's IPs
-          DB_URL: ${{ secrets.DB_URL }}          # JSON list for TMDB/IMDb id lookups
-          DB_TOKEN: ${{ secrets.DB_TOKEN }}      # optional token for a private DB_URL
+          # Optional repo secrets:
+          PROXIES: ${{ secrets.PROXIES }}      # extra proxies appended to the hardcoded pool
+          DB_URL: ${{ secrets.DB_URL }}        # JSON list for TMDB/IMDb id lookups
+          DB_TOKEN: ${{ secrets.DB_TOKEN }}    # only if DB_URL is private
         run: |
-          python resolve_embed.py "$INPUT_URL" --provider "$INPUT_PROVIDER"
+          if [ -z "$INPUT_URL" ] || [ -f "$INPUT_URL" ]; then
+            echo "mode=batch" >> "$GITHUB_OUTPUT"
+            python resolve_embed.py "${INPUT_URL:-input_horder_url_list.txt}" --provider "$INPUT_PROVIDER"
+          else
+            echo "mode=single" >> "$GITHUB_OUTPUT"
+            python resolve_embed.py "$INPUT_URL" --provider "$INPUT_PROVIDER"
+          fi
 
-      - name: Upload result
+      - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: embed-result
-          path: embed.json
+          path: |
+            embedurls.json
+            embed.json
           if-no-files-found: ignore
+
+      - name: Commit embedurls.json
+        if: ${{ steps.resolve.outputs.mode == 'batch' && inputs.commit_results }}
+        run: |
+          if [ -f embedurls.json ]; then
+            git config user.name  "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add embedurls.json
+            if git diff --cached --quiet; then
+              echo "No changes in embedurls.json"
+            else
+              git commit -m "Update embedurls.json"
+              git push
+            fi
+          fi
