@@ -1,0 +1,56 @@
+name: Get Embed URL
+
+# Run from the repo's Actions tab -> "Get Embed URL" -> Run workflow -> paste a URL.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Host URL, PornHoarder page URL, bare video id, or TMDB/IMDb id"
+        required: true
+        type: string
+      provider:
+        description: "Only needed for a bare video id (voe, dood, byse, mixdrop, streamwish, vidara, lulustream, ...)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  embed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      embed_url: ${{ steps.resolve.outputs.embed_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install requests cloudscraper "requests[socks]"
+
+      - name: Resolve embed URL
+        id: resolve
+        env:
+          # Inputs go through env (not inlined into the shell) to avoid script injection.
+          INPUT_URL: ${{ inputs.url }}
+          INPUT_PROVIDER: ${{ inputs.provider }}
+          # Optional repo secrets (Settings -> Secrets and variables -> Actions):
+          PROXIES: ${{ secrets.PROXIES }}        # comma list, helps when a site returns 403 to GitHub's IPs
+          DB_URL: ${{ secrets.DB_URL }}          # JSON list for TMDB/IMDb id lookups
+          DB_TOKEN: ${{ secrets.DB_TOKEN }}      # optional token for a private DB_URL
+        run: |
+          python resolve_embed.py "$INPUT_URL" --provider "$INPUT_PROVIDER"
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: embed-result
+          path: embed.json
+          if-no-files-found: ignore
