@@ -1,0 +1,5 @@
+# One URL per line (PornHoarder page, player.php, or any supported host embed/page URL).
+# Blank lines and lines starting with # are ignored. Duplicates are skipped.
+# Run with no arguments:  python resolve_embed.py   ->  writes embedurls.json
+
+https://pornhoarder.gd/pornvideo/brazzersexxtra-jade-jadore-french-with-benefits-16-12-2026-1080p/WDdWTVZTZ0x6ZzZCK1ZHM2ZJOW5HTDh3dGNHVXVpOFlIbnVPVGM3VnFybz0=
