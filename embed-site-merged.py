@@ -124,26 +124,11 @@ DB_URL = os.getenv(
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
 DB_REFRESH_SECS = int(os.getenv("DB_REFRESH_SECS", "3600"))
 
-# Dedicated Proxy Pool (host:port:user:pass)
-PROXY_RAW_LIST: List[str] = [
-    "45.38.107.97:6014:viqhajod:aisg6z1gsn25",
-    "198.23.243.226:6361:viqhajod:aisg6z1gsn25",
-    "38.154.185.97:6370:viqhajod:aisg6z1gsn25",
-    "198.46.161.42:5092:viqhajod:aisg6z1gsn25",
-    "64.137.10.153:5803:viqhajod:aisg6z1gsn25",
-    "104.164.49.38:7693:viqhajod:aisg6z1gsn25",
-    "23.26.71.145:5628:viqhajod:aisg6z1gsn25",
-    "104.239.107.47:5699:viqhajod:aisg6z1gsn25",
-    "23.27.208.120:5830:viqhajod:aisg6z1gsn25",
-    "23.229.19.94:8689:viqhajod:aisg6z1gsn25",
-]
-
-
-# Optional alternative proxies via env vars:
-#   WARP_PROXY=socks5h://127.0.0.1:40000   (Cloudflare WARP / wireproxy local SOCKS5)
-#   EXTRA_PROXIES=socks5h://host:port,http://user:pass@host:port
+# Cloudflare WARP local SOCKS5 proxy only (all residential proxies removed)
+#   WARP_PROXY=socks5h://127.0.0.1:40000
 WARP_PROXY = os.getenv("WARP_PROXY", "").strip()
-EXTRA_PROXIES = os.getenv("EXTRA_PROXIES", "").strip()
+PROXY_RAW_LIST: List[str] = []
+EXTRA_PROXIES = ""
 
 
 def _parse_proxy(raw: str) -> Optional[Tuple[str, str]]:
